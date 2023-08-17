@@ -4,14 +4,14 @@ import {
   isOutput,
   isEnum,
   isInteger,
-  BaseTool, 
-  BaseInput, 
+  BaseTool,
+  BaseInput,
   BaseOutput,
 } from '@shinkai/toolkit-lib';
 
 @isInput('Sample')
 class SampleInput extends BaseInput {
-  @isInteger('Number to check if greater than, lower than or equal than.')
+  @isInteger('Number to check if is greater than, lower than or equal than.')
   number!: number;
 
   @isInteger('Number to compare with.')
@@ -26,12 +26,14 @@ class SampleOutput extends BaseOutput {
 
 @isTool
 export class Sample extends BaseTool<SampleInput, SampleOutput> {
-  description = 'Check if a number is even';
+  description =
+    'Check if number is greater than, lower than or equal to another number.';
 
   async run(input: SampleInput): Promise<SampleOutput> {
-    this.validate(input);
+    await this.validate(input);
 
     const out = new SampleOutput();
+
     if (input.number > input.numberToCompare) {
       out.comparison = 'GT';
     } else if (input.number < input.numberToCompare) {
@@ -39,7 +41,7 @@ export class Sample extends BaseTool<SampleInput, SampleOutput> {
     } else {
       out.comparison = 'EQ';
     }
-    
+
     return out;
   }
 }

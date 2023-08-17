@@ -1,4 +1,4 @@
-const {Sample} = require('./../build/packages/sample');
+const {Sample} = require('./../build/registry');
 
 describe('Sample test', () => {
 
