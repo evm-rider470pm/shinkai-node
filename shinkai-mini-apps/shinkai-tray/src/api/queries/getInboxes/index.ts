@@ -22,6 +22,7 @@ export const getAllInboxesForProfile = async (
   setupDetailsState: CredentialsPayload
 ): Promise<SmartInbox[]> => {
   try {
+    // TODO: Fix ShinkaiMessageBuilderWrapper
     const messageString = ShinkaiMessageBuilderWrapper.get_all_inboxes_for_profile(
       setupDetailsState.my_device_encryption_sk,
       setupDetailsState.my_device_identity_sk,
