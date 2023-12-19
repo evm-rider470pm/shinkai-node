@@ -196,7 +196,7 @@ fn job_image_analysis() {
                 // Send the command
                 node1_commands_sender
                     .send(NodeCommand::APIAddFileToInboxWithSymmetricKey {
-                        filename: "samurai_undewater.png".to_string(),
+                        filename: "samurai_underwater.png".to_string(),
                         file: ciphertext,
                         public_key: hash_of_aes_encryption_key_hex(symmetrical_sk),
                         encrypted_nonce: nonce_str,
