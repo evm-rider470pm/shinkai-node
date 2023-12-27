@@ -116,29 +116,18 @@ impl VectorResource for MapVectorResource {
     }
 
     /// Retrieves a node given its key (id)
-    fn get_node(&self, key: String) -> Result<&Node, VRError> {
-        self.nodes.get(&key).ok_or(VRError::InvalidNodeId)
-    }
-
-    /// Retrieves a mutable reference to a node given its key (id)
-    fn get_node_mut(&mut self, key: String) -> Result<&mut Node, VRError> {
-        self.nodes.get_mut(&key).ok_or(VRError::InvalidNodeId)
+    fn get_node(&self, key: String) -> Result<Node, VRError> {
+        self.nodes.get(&key).cloned().ok_or(VRError::InvalidNodeId)
     }
 
     /// Returns all nodes in the MapVectorResource
-    fn get_nodes(&self) -> Vec<&Node> {
-        self.nodes.values().collect()
-    }
-
-    /// Returns mutable references to all nodes in the MapVectorResource
-    fn get_nodes_mut(&mut self) -> Vec<&mut Node> {
-        self.nodes.values_mut().collect()
+    fn get_nodes(&self) -> Vec<Node> {
+        self.nodes.values().cloned().collect()
     }
 }
 
 impl MapVectorResource {
-    /// * `resource_id` - This can be the hash as a String from the bytes of the original data
-    /// or anything that is deterministic to ensure duplicates are not possible.
+    /// Create a new MapVectorResource
     pub fn new(
         name: &str,
         desc: Option<&str>,
