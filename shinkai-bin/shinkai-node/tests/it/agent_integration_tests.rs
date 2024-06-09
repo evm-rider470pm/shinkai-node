@@ -223,6 +223,7 @@ fn node_agent_registration() {
                     &message,
                     "",
                     "",
+                    None,
                 )
                 .await;
             }
@@ -314,6 +315,7 @@ fn node_agent_registration() {
                     &message,
                     "",
                     "",
+                    None,
                 )
                 .await;
 
