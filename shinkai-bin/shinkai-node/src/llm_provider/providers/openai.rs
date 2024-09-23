@@ -2,7 +2,7 @@ use std::error::Error;
 use std::sync::Arc;
 
 use super::super::error::LLMProviderError;
-use super::shared::openai::{openai_prepare_messages, FunctionCall, MessageContent, OpenAIResponse};
+use super::shared::openai_api::{openai_prepare_messages, FunctionCall, MessageContent, OpenAIResponse};
 use super::LLMService;
 use crate::llm_provider::execution::chains::inference_chain_trait::LLMInferenceResponse;
 use crate::llm_provider::llm_stopper::LLMStopper;
@@ -185,27 +185,11 @@ async fn handle_streaming_response(
         match item {
             Ok(chunk) => {
                 let chunk_str = String::from_utf8_lossy(&chunk).to_string();
-                eprintln!("New Chunk: {}", chunk_str);
-
                 previous_json_chunk += chunk_str.as_str();
                 let trimmed_chunk_str = previous_json_chunk.trim().to_string();
-                eprintln!("Accumulated Chunk: {}", trimmed_chunk_str);
-
                 let data_resp: Result<JsonValue, _> = serde_json::from_str(&trimmed_chunk_str);
                 match data_resp {
                     Ok(data) => {
-                        eprintln!("Data: {}", data);
-                        // tool call example using streaming
-                        /* {
-                            "id":"chatcmpl-AAQpOFH1lAFesehOlSDu1hbNZTkA4",
-                            "object":"chat.completion",
-                            "created":1727049770,
-                            "model":"gpt-4o-mini-2024-07-18",
-                            "choices":[{"index":0,"message":{"role":"assistant","content":null,"function_call":{"name":"shinkai__perplexity","arguments":"{\"query\":\"Roman Empire history\"}"},"refusal":null},"logprobs":null,"finish_reason":"function_call"}],
-                            "usage":{"prompt_tokens":183,"completion_tokens":21,"total_tokens":204,"completion_tokens_details":{"reasoning_tokens":0}},
-                            "system_fingerprint":"fp_e9627b5346"
-                        } */
-
                         previous_json_chunk = "".to_string();
                         if let Some(choices) = data.get("choices") {
                             for choice in choices.as_array().unwrap_or(&vec![]) {
@@ -288,79 +272,102 @@ async fn handle_non_streaming_response(
     inbox_name: Option<InboxName>,
     llm_stopper: Arc<LLMStopper>,
 ) -> Result<LLMInferenceResponse, LLMProviderError> {
-    let res = client
+    let mut interval = tokio::time::interval(tokio::time::Duration::from_millis(500));
+    let response_fut = client
         .post(url)
         .bearer_auth(api_key)
         .header("Content-Type", "application/json")
         .json(&payload)
-        .send()
-        .await?;
-    let response_text = res.text().await?;
-    let data_resp: Result<JsonValue, _> = serde_json::from_str(&response_text);
+        .send();
+    let mut response_fut = Box::pin(response_fut);
 
-    match data_resp {
-        Ok(value) => {
-            if let Some(error) = value.get("error") {
-                let code = error.get("code").and_then(|c| c.as_str());
-                let formatted_error =
-                    if let (Some(code), Some(message)) = (code, error.get("message").and_then(|m| m.as_str())) {
-                        format!("{}: {}", code, message)
-                    } else {
-                        serde_json::to_string(&error).unwrap_or_default()
-                    };
+    loop {
+        tokio::select! {
+            _ = interval.tick() => {
+                if let Some(ref inbox_name) = inbox_name {
+                    if llm_stopper.should_stop(&inbox_name.to_string()) {
+                        shinkai_log(
+                            ShinkaiLogOption::JobExecution,
+                            ShinkaiLogLevel::Info,
+                            "LLM job stopped by user request",
+                        );
+                        llm_stopper.reset(&inbox_name.to_string());
 
-                return Err(match code {
-                    Some("rate_limit_exceeded") => {
-                        LLMProviderError::LLMServiceInferenceLimitReached(formatted_error.to_string())
+                        return Ok(LLMInferenceResponse::new("".to_string(), json!({}), None, None));
                     }
-                    _ => LLMProviderError::LLMServiceUnexpectedError(formatted_error.to_string()),
-                });
-            }
-
-            let data: OpenAIResponse = serde_json::from_value(value).map_err(LLMProviderError::SerdeError)?;
-
-            let response_string: String = data
-                .choices
-                .iter()
-                .filter_map(|choice| match &choice.message.content {
-                    Some(MessageContent::Text(text)) => {
-                        // Unescape the JSON string
-                        let cleaned_json_str = text.replace("\\\"", "\"").replace("\\n", "\n");
-                        Some(cleaned_json_str)
-                    }
-                    Some(MessageContent::ImageUrl { .. }) => None,
-                    Some(MessageContent::FunctionCall(_)) => None,
-                    None => None,
-                })
-                .collect::<Vec<String>>()
-                .join(" ");
-
-            let function_call = data.choices.iter().find_map(|choice| {
-                if let Some(mut fc) = choice.message.function_call.clone() {
-                    if let Some(args_str) = fc.arguments.as_str() {
-                        fc.arguments = serde_json::from_str(args_str).unwrap_or_else(|_| json!({}));
-                    }
-                    Some(fc)
-                } else {
-                    None
                 }
-            });
-            eprintln!("Function Call: {:?}", function_call);
-            eprintln!("Response String: {:?}", response_string);
-            Ok(LLMInferenceResponse::new(
-                response_string,
-                json!({}),
-                function_call,
-                None,
-            ))
-        }
-        Err(e) => {
-            shinkai_log(
-                ShinkaiLogOption::JobExecution,
-                ShinkaiLogLevel::Error,
-                format!("Failed to parse response: {:?}", e).as_str(),
-            );
-            Err(LLMProviderError::SerdeError(e))
+            },
+            response = &mut response_fut => {
+                let res = response?;
+                let response_text = res.text().await?;
+                let data_resp: Result<JsonValue, _> = serde_json::from_str(&response_text);
+
+                match data_resp {
+                    Ok(value) => {
+                        if let Some(error) = value.get("error") {
+                            let code = error.get("code").and_then(|c| c.as_str());
+                            let formatted_error =
+                                if let (Some(code), Some(message)) = (code, error.get("message").and_then(|m| m.as_str())) {
+                                    format!("{}: {}", code, message)
+                                } else {
+                                    serde_json::to_string(&error).unwrap_or_default()
+                                };
+
+                            return Err(match code {
+                                Some("rate_limit_exceeded") => {
+                                    LLMProviderError::LLMServiceInferenceLimitReached(formatted_error.to_string())
+                                }
+                                _ => LLMProviderError::LLMServiceUnexpectedError(formatted_error.to_string()),
+                            });
+                        }
+
+                        let data: OpenAIResponse = serde_json::from_value(value).map_err(LLMProviderError::SerdeError)?;
+
+                        let response_string: String = data
+                            .choices
+                            .iter()
+                            .filter_map(|choice| match &choice.message.content {
+                                Some(MessageContent::Text(text)) => {
+                                    // Unescape the JSON string
+                                    let cleaned_json_str = text.replace("\\\"", "\"").replace("\\n", "\n");
+                                    Some(cleaned_json_str)
+                                }
+                                Some(MessageContent::ImageUrl { .. }) => None,
+                                Some(MessageContent::FunctionCall(_)) => None,
+                                None => None,
+                            })
+                            .collect::<Vec<String>>()
+                            .join(" ");
+
+                        let function_call = data.choices.iter().find_map(|choice| {
+                            if let Some(mut fc) = choice.message.function_call.clone() {
+                                if let Some(args_str) = fc.arguments.as_str() {
+                                    fc.arguments = serde_json::from_str(args_str).unwrap_or_else(|_| json!({}));
+                                }
+                                Some(fc)
+                            } else {
+                                None
+                            }
+                        });
+                        eprintln!("Function Call: {:?}", function_call);
+                        eprintln!("Response String: {:?}", response_string);
+                        return Ok(LLMInferenceResponse::new(
+                            response_string,
+                            json!({}),
+                            function_call,
+                            None,
+                        ));
+                    }
+                    Err(e) => {
+                        shinkai_log(
+                            ShinkaiLogOption::JobExecution,
+                            ShinkaiLogLevel::Error,
+                            format!("Failed to parse response: {:?}", e).as_str(),
+                        );
+                        return Err(LLMProviderError::SerdeError(e));
+                    }
+                }
+            }
         }
     }
 }
