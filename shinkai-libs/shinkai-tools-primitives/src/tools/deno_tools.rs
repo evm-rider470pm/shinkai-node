@@ -2,8 +2,8 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::{env, thread};
 
+use super::tool_config::ToolConfig;
 use super::argument::ToolOutputArg;
-use super::js_toolkit_headers::ToolConfig;
 use crate::tools::argument::ToolArgument;
 use crate::tools::error::ToolError;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -28,7 +28,6 @@ pub struct DenoTool {
     pub activated: bool,
     pub embedding: Option<Embedding>,
     pub result: JSToolResult,
-    pub output: String,
 }
 
 impl DenoTool {
