@@ -14,7 +14,7 @@ rand = { workspace = true }
 blake3 = { workspace = true }
 # tokio = { workspace = true, features = ["full"] }
 chrono = { workspace = true }
-thiserror = { workspace = true }
+thiserror = "2.0.3"
 reqwest = { workspace = true }
 lazy_static = "1.5.0"
 async-trait = { workspace = true }
