@@ -1,20 +1,15 @@
-#[cfg(feature = "desktop-only")]
-use crate::{
-    file_parser::{file_parser::ShinkaiFileParser, file_parser_types::TextGroup},
-    resource_errors::VRError,
-};
+use crate::{file_parser::{file_parser::ShinkaiFileParser, file_parser_types::TextGroup}, shinkai_fs_error::ShinkaiFsError};
 
 use super::LocalFileParser;
 
 impl LocalFileParser {
-    #[cfg(feature = "desktop-only")]
-    pub fn process_pdf_file(file_buffer: Vec<u8>, max_node_text_size: u64) -> Result<Vec<TextGroup>, VRError> {
+    pub fn process_pdf_file(file_buffer: Vec<u8>, max_node_text_size: u64) -> Result<Vec<TextGroup>, ShinkaiFsError> {
         use shinkai_ocr::pdf_parser::PDFParser;
 
-        let pdf_parser = PDFParser::new().map_err(|_| VRError::FailedPDFParsing)?;
+        let pdf_parser = PDFParser::new().map_err(|_| ShinkaiFsError::FailedPDFParsing)?;
         let parsed_pages = pdf_parser
             .process_pdf_file(file_buffer)
-            .map_err(|_| VRError::FailedPDFParsing)?;
+            .map_err(|_| ShinkaiFsError::FailedPDFParsing)?;
 
         let mut text_groups = Vec::new();
 

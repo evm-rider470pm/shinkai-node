@@ -1,20 +1,15 @@
-#[cfg(feature = "desktop-only")]
 use comrak::{
     nodes::{AstNode, ListDelimType, ListType, NodeValue},
     parse_document, Arena, Options,
 };
 
-use crate::{
-    file_parser::{file_parser::ShinkaiFileParser, file_parser_types::TextGroup},
-    resource_errors::VRError,
-};
+use crate::{file_parser::{file_parser::ShinkaiFileParser, file_parser_types::TextGroup}, shinkai_fs_error::ShinkaiFsError};
 
 use super::LocalFileParser;
 
 impl LocalFileParser {
-    #[cfg(feature = "desktop-only")]
-    pub fn process_md_file(file_buffer: Vec<u8>, max_node_text_size: u64) -> Result<Vec<TextGroup>, VRError> {
-        let md_string = String::from_utf8(file_buffer).map_err(|_| VRError::FailedMDParsing)?;
+    pub fn process_md_file(file_buffer: Vec<u8>, max_node_text_size: u64) -> Result<Vec<TextGroup>, ShinkaiFsError> {
+        let md_string = String::from_utf8(file_buffer).map_err(|_| ShinkaiFsError::FailedMDParsing)?;
 
         let arena = Arena::new();
         let root = parse_document(&arena, &md_string, &Options::default());

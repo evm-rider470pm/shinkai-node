@@ -1,6 +1,6 @@
 use shinkai_embedding::embedding_generator::EmbeddingGenerator;
 
-use super::file_parser_types::TextGroup;
+use super::{file_parser_types::TextGroup, utils::TextChunkingStrategy};
 use super::local_parsing::LocalFileParser;
 
 use crate::shinkai_fs_error::ShinkaiFsError;

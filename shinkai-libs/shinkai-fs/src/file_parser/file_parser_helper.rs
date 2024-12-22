@@ -6,7 +6,6 @@ use std::collections::HashMap;
 
 use super::file_parser::ShinkaiFileParser;
 use super::file_parser_types::TextGroup;
-use crate::vector_resource::SourceFileType;
 
 impl ShinkaiFileParser {
     pub const PURE_METADATA_REGEX: &'static str = r"!\{\{\{([^:}]+):((?:[^}]*\}{0,2}[^}]+))\}\}\}!";

@@ -1,10 +1,7 @@
 use regex::Regex;
 use scraper::{ElementRef, Html, Selector};
 
-use crate::{
-    file_parser::{file_parser::ShinkaiFileParser, file_parser_types::TextGroup},
-    resource_errors::VRError,
-};
+use crate::{file_parser::{file_parser::ShinkaiFileParser, file_parser_types::TextGroup}, shinkai_fs_error::ShinkaiFsError};
 
 use super::LocalFileParser;
 
@@ -71,7 +68,7 @@ impl LocalFileParser {
         file_buffer: Vec<u8>,
         file_name: &str,
         max_node_text_size: u64,
-    ) -> Result<Vec<TextGroup>, VRError> {
+    ) -> Result<Vec<TextGroup>, ShinkaiFsError> {
         let extracted_buffer = extract_core_content(file_buffer, file_name);
         let document = Html::parse_fragment(&String::from_utf8_lossy(&extracted_buffer));
 
